@@ -12,58 +12,93 @@ use lexer::tokenize;
 use parser::Parser;
 use runtime::Runtime;
 
-fn main() {
-    let args: Vec<String> = env::args().collect();
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-    if args.len() < 3 || !["run", "check"].contains(&args[1].as_str()) {
-        eprintln!("EK Programming Language 0.3.0");
-        eprintln!("Usage: ek run <file.ek>");
-        eprintln!("       ek check <file.ek>");
-        process::exit(2);
-    }
+fn print_help() {
+    println!("EK Programming Language {}", VERSION);
+    println!();
+    println!("Usage:");
+    println!("  ek run <file.ek>       Execute an EK program");
+    println!("  ek check <file.ek>     Check program syntax");
+    println!("  ek version             Display EK version");
+    println!("  ek help                Display this help");
+}
 
-    let path = &args[2];
-
+fn run_file(path: &str, execute: bool) -> Result<(), String> {
     if !path.ends_with(".ek") {
-        eprintln!("EK error: source files must use .ek extension");
-        process::exit(2);
+        return Err(
+            "Source files must use the .ek extension".into()
+        );
     }
 
-    let source = match fs::read_to_string(path) {
-        Ok(source) => source,
-        Err(error) => {
-            eprintln!("EK error: cannot read {path}: {error}");
-            process::exit(1);
-        }
-    };
+    let source = fs::read_to_string(path)
+        .map_err(|error| {
+            format!("Cannot read {path}: {error}")
+        })?;
 
-    let tokens = match tokenize(&source) {
-        Ok(tokens) => tokens,
-        Err(error) => {
-            eprintln!("EK lexer error: {error}");
-            process::exit(1);
-        }
-    };
+    let tokens = tokenize(&source)
+        .map_err(|error| {
+            format!("Lexer error: {error}")
+        })?;
 
     let mut parser = Parser::new(tokens);
 
-    let program = match parser.program() {
-        Ok(program) => program,
-        Err(error) => {
-            eprintln!("EK syntax error: {error}");
-            process::exit(1);
-        }
-    };
+    let program = parser.program()
+        .map_err(|error| {
+            format!("Syntax error: {error}")
+        })?;
 
-    if args[1] == "check" {
+    if !execute {
         println!("No syntax errors found.");
-        return;
+        return Ok(());
     }
 
     let mut runtime = Runtime::new();
 
-    if let Err(error) = runtime.run(&program) {
-        eprintln!("EK runtime error: {error}");
-        process::exit(1);
+    runtime.run(&program)
+        .map_err(|error| {
+            format!("Runtime error: {error}")
+        })?;
+
+    Ok(())
+}
+
+fn main() {
+    let args: Vec<String> = env::args().collect();
+
+    if args.len() < 2 {
+        print_help();
+        process::exit(2);
+    }
+
+    match args[1].as_str() {
+        "version" | "--version" | "-V" => {
+            println!("EK Programming Language {}", VERSION);
+        }
+
+        "help" | "--help" | "-h" => {
+            print_help();
+        }
+
+        "run" | "check" => {
+            if args.len() != 3 {
+                eprintln!("EK error: missing or invalid file argument.");
+                print_help();
+                process::exit(2);
+            }
+
+            let execute = args[1] == "run";
+
+            if let Err(error) = run_file(&args[2], execute) {
+                eprintln!("EK error: {}", error);
+                process::exit(1);
+            }
+        }
+
+        command => {
+            eprintln!("EK error: unknown command '{}'", command);
+            print_help();
+            process::exit(2);
+        }
     }
 }
