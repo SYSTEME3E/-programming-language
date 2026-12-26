@@ -1,0 +1,11 @@
+
+[package]
+name = "ek"
+version = "0.1.0"
+edition = "2021"
+description = "EK Programming Language - experimental interpreter"
+license = "MIT"
+
+[[bin]]
+name = "ek"
+path = "src/main.rs"
