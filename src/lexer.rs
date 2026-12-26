@@ -75,6 +75,7 @@ impl Lexer {
             let line = self.line;
             let column = self.column;
 
+            // Newline
             if c == '\n' {
                 self.advance();
 
@@ -87,6 +88,7 @@ impl Lexer {
                 continue;
             }
 
+            // Whitespace
             if c.is_whitespace() {
                 self.advance();
                 continue;
@@ -98,8 +100,10 @@ impl Lexer {
                     if ch == '\n' {
                         break;
                     }
+
                     self.advance();
                 }
+
                 continue;
             }
 
@@ -298,8 +302,10 @@ mod tests {
         assert_eq!(tokens[0].line, 1);
         assert_eq!(tokens[0].column, 1);
 
-        assert_eq!(tokens[4].line, 2);
-        assert_eq!(tokens[4].column, 1);
+        assert_eq!(tokens[4].kind, TokenKind::Newline);
+
+        assert_eq!(tokens[5].line, 2);
+        assert_eq!(tokens[5].column, 1);
     }
 
     #[test]
