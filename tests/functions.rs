@@ -31,9 +31,14 @@ fn run_ek(source: &str) -> (bool, String, String) {
 
 #[test]
 fn test_simple_function() {
-    let (success, stdout, stderr) = run_ek(
-        "fn greet() {\n    print(\"Hello EK\")\n}\ngreet()"
-    );
+    let source = r#"
+fn greet() {
+    print("Hello EK")
+}
+greet()
+"#;
+
+    let (success, stdout, stderr) = run_ek(source);
 
     assert!(success, "{}", stderr);
     assert!(stdout.contains("Hello EK"));
@@ -41,9 +46,14 @@ fn test_simple_function() {
 
 #[test]
 fn test_function_with_parameters() {
-    let (success, stdout, stderr) = run_ek(
-        "fn add(a, b) {\n    return a + b\n}\nprint(add(10, 20))"
-    );
+    let source = r#"
+fn add(a, b) {
+    return a + b
+}
+print(add(10, 20))
+"#;
+
+    let (success, stdout, stderr) = run_ek(source);
 
     assert!(success, "{}", stderr);
     assert!(stdout.contains("30"));
@@ -51,34 +61,46 @@ fn test_function_with_parameters() {
 
 #[test]
 fn test_recursive_function() {
-    let (success, stdout, stderr) = run_ek(
-        "fn factorial(n) {\n\
-            if n <= 1 {\n\
-                return 1\n\
-            }\n\
-            return n * factorial(n - 1)\n\
-        }\n\
-        print(factorial(5))"
-    );
+    let source = r#"
+fn factorial(n) {
+    if n <= 1 {
+        return 1
+    }
+
+    return n * factorial(n - 1)
+}
+
+print(factorial(5))
+"#;
+
+    let (success, stdout, stderr) = run_ek(source);
 
     assert!(success, "{}", stderr);
-    assert!(stdout.contains("120"));
+    assert_eq!(stdout.trim(), "120");
 }
 
 #[test]
 fn test_unknown_function() {
-    let (success, _, _) = run_ek(
-        "unknown_function()"
-    );
+    let source = r#"
+unknown_function()
+"#;
+
+    let (success, _, _) = run_ek(source);
 
     assert!(!success);
 }
 
 #[test]
 fn test_function_wrong_argument_count() {
-    let (success, _, _) = run_ek(
-        "fn add(a, b) {\n    return a + b\n}\nadd(10)"
-    );
+    let source = r#"
+fn add(a, b) {
+    return a + b
+}
+
+add(10)
+"#;
+
+    let (success, _, _) = run_ek(source);
 
     assert!(!success);
 }
