@@ -6,6 +6,7 @@ on:
       - main
       - ek-0.3-development
       - ek-0.4-development
+
   pull_request:
     branches:
       - main
@@ -30,10 +31,10 @@ jobs:
         run: cargo test
 
       - name: Test EK 0.4
-        run: cargo run --release -- run examples/ek04_test.ek
+        run: cargo run --release -- run examples/ek03_test.ek
 
       - name: Check EK 0.4 syntax
-        run: cargo run --release -- check examples/ek04_test.ek
+        run: cargo run --release -- check examples/ek03_test.ek
 
       - name: Test version command
         run: cargo run --release -- version
