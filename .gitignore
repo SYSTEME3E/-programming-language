@@ -1,4 +1,25 @@
 
-/target
-*.log
+# Rust build files
+/target/
+
+# Rust backup files
+**/*.rs.bk
+
+# IDE files
+.vscode/
+.idea/
+
+# Operating system files
 .DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.log
+
+# Environment variables
+.env
+.env.*
+
+# Local configuration
+config.local.toml
