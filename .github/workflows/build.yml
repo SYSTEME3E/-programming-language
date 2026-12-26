@@ -1,0 +1,22 @@
+
+name: EK build and tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Compile EK
+        run: cargo build --release
+      - name: Run EK tests
+        run: cargo test
+      - name: Run EK example
+        run: cargo run -- run examples/hello.ek
