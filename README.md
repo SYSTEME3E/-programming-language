@@ -1,46 +1,51 @@
-
 # EK Programming Language
 
-EK is an independent programming language with English syntax.
+EK is an experimental programming language built with Rust.
 
-## EK 0.1 prototype
+Its goal is to provide a simple, readable programming language with its own interpreter and runtime.
 
-This first prototype supports:
-- `.ek` source files
-- `let` immutable variables
-- `var` mutable variables
-- numbers and strings
-- arithmetic: `+`, `-`, `*`, `/`
-- `print(...)`
-- variable reassignment for `var`
-- `ek run` and `ek check`
+## Current version
 
-It does **not** yet support conditions, loops, functions, arrays, bytecode, a production runtime, or native compilation.
+**EK 0.4.0**
 
-## Example
+## Features
 
-```ek
-let name = "EK"
-var year = 2026
+- Variables (`let` and `var`)
+- Numbers and strings
+- Arithmetic operations
+- Comparison operators
+- Logical operators (`&&`, `||`, `!`)
+- Conditional statements (`if`, `else`)
+- `while` loops
+- `for` loops
+- Arrays
+- Array indexing and modification
+- Functions and parameters
+- Return statements
+- Recursive function calls
+- Syntax checking
+- Lexer and parser error detection
+- Line and column tracking
 
-print("Welcome to " + name)
-print("Project year: " + year)
-print(10 + 5 * 2)
-```
+## Project structure
 
-## Build locally (when Rust is available)
-
-```sh
-cargo build --release
-cargo test
-cargo run -- run examples/hello.ek
-cargo run -- check examples/hello.ek
-```
-
-## Build in GitHub
-
-The GitHub Actions workflow in `.github/workflows/build.yml` compiles the project and runs tests automatically when code is pushed or a pull request is opened.
-
-## Status
-
-This is an experimental first interpreter prototype. The language specification is still evolving. Do not use it for production applications yet.
+```text
+ek/
+├── .github/
+│   └── workflows/
+│       └── build.yml
+├── examples/
+│   ├── hello.ek
+│   └── ek03_test.ek
+├── src/
+│   ├── ast.rs
+│   ├── environment.rs
+│   ├── lexer.rs
+│   ├── main.rs
+│   ├── parser.rs
+│   ├── runtime.rs
+│   └── value.rs
+├── Cargo.toml
+├── Cargo.lock
+├── .gitignore
+└── README.md
