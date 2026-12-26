@@ -1,0 +1,8 @@
+
+// EK 0.1 — first executable example
+let name = "EK"
+var year = 2026
+
+print("Welcome to " + name)
+print("Project year: " + year)
+print(10 + 5 * 2)
