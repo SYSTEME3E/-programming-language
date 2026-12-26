@@ -1,0 +1,17 @@
+let numbers = [10, 20, 30, 40]
+
+print(numbers[0])
+
+var scores = [5, 10, 15]
+scores[1] = 50
+
+for item in scores {
+    print(item)
+}
+
+fn calculate(a, b) {
+    let result = a + b
+    return result
+}
+
+print(calculate(20, 30))
