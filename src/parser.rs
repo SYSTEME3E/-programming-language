@@ -5,376 +5,721 @@ use crate::value::Value;
 
 pub struct Parser {
     tokens: Vec<Token>,
-    pos: usize,
+    current: usize,
 }
 
 impl Parser {
     pub fn new(tokens: Vec<Token>) -> Self {
-        Self { tokens, pos: 0 }
-    }
-
-    fn peek(&self) -> Option<&TokenKind> {
-        self.tokens.get(self.pos).map(|t| &t.kind)
-    }
-
-    fn take(&mut self) -> Option<TokenKind> {
-        let token = self.tokens.get(self.pos).map(|t| t.kind.clone());
-        if token.is_some() {
-            self.pos += 1;
+        Self {
+            tokens,
+            current: 0,
         }
-        token
     }
 
-    fn symbol(&self, value: &str) -> bool {
-        matches!(self.peek(), Some(TokenKind::Symbol(s)) if s == value)
+    fn peek(&self) -> Option<&Token> {
+        self.tokens.get(self.current)
     }
 
-    fn keyword(&self, value: &str) -> bool {
-        matches!(self.peek(), Some(TokenKind::Ident(s)) if s == value)
+    fn previous(&self) -> Option<&Token> {
+        self.current
+            .checked_sub(1)
+            .and_then(|index| self.tokens.get(index))
     }
 
-    fn skip(&mut self) {
-        while matches!(self.peek(), Some(TokenKind::Newline))
-            || self.symbol(";")
+    fn take(&mut self) -> Option<Token> {
+        if self.current >= self.tokens.len() {
+            return None;
+        }
+
+        let token = self.tokens[self.current].clone();
+        self.current += 1;
+        Some(token)
+    }
+
+    fn error(&self, message: &str) -> String {
+        if let Some(token) = self.peek() {
+            format!(
+                "Line {}, column {}: {}",
+                token.line,
+                token.column,
+                message
+            )
+        } else if let Some(token) = self.previous() {
+            format!(
+                "Line {}, column {}: {}",
+                token.line,
+                token.column + 1,
+                message
+            )
+        } else {
+            format!("Parser error: {}", message)
+        }
+    }
+
+    fn check_symbol(&self, symbol: &str) -> bool {
+        matches!(
+            self.peek().map(|token| &token.kind),
+            Some(TokenKind::Symbol(value)) if value == symbol
+        )
+    }
+
+    fn check_keyword(&self, keyword: &str) -> bool {
+        matches!(
+            self.peek().map(|token| &token.kind),
+            Some(TokenKind::Ident(value)) if value == keyword
+        )
+    }
+
+    fn match_symbol(&mut self, symbol: &str) -> bool {
+        if self.check_symbol(symbol) {
+            self.take();
+            true
+        } else {
+            false
+        }
+    }
+
+    fn match_keyword(&mut self, keyword: &str) -> bool {
+        if self.check_keyword(keyword) {
+            self.take();
+            true
+        } else {
+            false
+        }
+    }
+
+    fn expect_symbol(&mut self, symbol: &str) -> Result<(), String> {
+        if self.match_symbol(symbol) {
+            Ok(())
+        } else {
+            Err(self.error(&format!(
+                "Expected '{}'",
+                symbol
+            )))
+        }
+    }
+
+    fn expect_ident(&mut self) -> Result<String, String> {
+        match self.take() {
+            Some(Token {
+                kind: TokenKind::Ident(name),
+                ..
+            }) => Ok(name),
+
+            _ => Err(self.error("Expected an identifier")),
+        }
+    }
+
+    fn skip_newlines(&mut self) {
+        while matches!(
+            self.peek().map(|token| &token.kind),
+            Some(TokenKind::Newline)
+        ) || self.check_symbol(";")
         {
             self.take();
         }
     }
 
-    fn expect(&mut self, value: &str) -> Result<(), String> {
-        if self.symbol(value) {
-            self.take();
-            Ok(())
-        } else {
-            Err(format!("Expected '{value}'"))
-        }
-    }
-
-    fn ident(&mut self) -> Result<String, String> {
-        match self.take() {
-            Some(TokenKind::Ident(name)) => Ok(name),
-            _ => Err("Expected an identifier".into()),
-        }
+    fn is_end(&self) -> bool {
+        self.current >= self.tokens.len()
     }
 
     pub fn program(&mut self) -> Result<Vec<Stmt>, String> {
         let mut statements = Vec::new();
-        self.skip();
 
-        while self.peek().is_some() {
-            statements.push(self.statement()?);
-            self.skip();
+        self.skip_newlines();
+
+        while !self.is_end() {
+            let statement = self.statement()?;
+            statements.push(statement);
+
+            if !self.is_end()
+                && !matches!(
+                    self.peek().map(|token| &token.kind),
+                    Some(TokenKind::Newline)
+                )
+                && !self.check_symbol(";")
+                && !self.check_symbol("}")
+            {
+                return Err(self.error(
+                    "Expected a newline or ';' after statement"
+                ));
+            }
+
+            self.skip_newlines();
         }
 
         Ok(statements)
     }
 
     fn block(&mut self) -> Result<Vec<Stmt>, String> {
-        self.expect("{")?;
+        self.expect_symbol("{")?;
 
         let mut statements = Vec::new();
-        self.skip();
 
-        while !self.symbol("}") {
-            if self.peek().is_none() {
-                return Err("Expected '}' to close block".into());
+        self.skip_newlines();
+
+        while !self.is_end() && !self.check_symbol("}") {
+            statements.push(self.statement()?);
+
+            if !self.is_end()
+                && !self.check_symbol("}")
+                && !matches!(
+                    self.peek().map(|token| &token.kind),
+                    Some(TokenKind::Newline)
+                )
+                && !self.check_symbol(";")
+            {
+                return Err(self.error(
+                    "Expected a newline or ';' inside block"
+                ));
             }
 
-            statements.push(self.statement()?);
-            self.skip();
+            self.skip_newlines();
         }
 
-        self.take();
+        if self.is_end() {
+            return Err(self.error("Expected '}' to close block"));
+        }
+
+        self.expect_symbol("}")?;
+
         Ok(statements)
     }
 
     fn statement(&mut self) -> Result<Stmt, String> {
-        if self.keyword("let") || self.keyword("var") {
-            let mutable = self.keyword("var");
-            self.take();
+        self.skip_newlines();
 
-            let name = self.ident()?;
-            self.expect("=")?;
-            let value = self.expression(0)?;
-
-            return Ok(Stmt::Declare {
-                name,
-                mutable,
-                value,
-            });
+        if self.match_keyword("let") {
+            return self.declaration(false);
         }
 
-        if self.keyword("if") {
-            self.take();
+        if self.match_keyword("var") {
+            return self.declaration(true);
+        }
 
-            let condition = self.expression(0)?;
-            let then_block = self.block()?;
+        if self.match_keyword("print") {
+            return self.print_statement();
+        }
 
-            self.skip();
+        if self.match_keyword("if") {
+            return self.if_statement();
+        }
 
-            let else_block = if self.keyword("else") {
-                self.take();
-                if self.keyword("if") {
-                    vec![self.statement()?]
-                } else {
-                    self.block()?
-                }
+        if self.match_keyword("while") {
+            return self.while_statement();
+        }
+
+        if self.match_keyword("for") {
+            return self.for_statement();
+        }
+
+        if self.match_keyword("fn") {
+            return self.function_statement();
+        }
+
+        if self.match_keyword("return") {
+            return self.return_statement();
+        }
+
+        self.expression_statement()
+    }
+
+    fn declaration(&mut self, mutable: bool) -> Result<Stmt, String> {
+        let name = self.expect_ident()?;
+
+        self.expect_symbol("=")?;
+
+        let value = self.expression()?;
+
+        Ok(Stmt::Declare {
+            name,
+            mutable,
+            value,
+        })
+    }
+
+    fn print_statement(&mut self) -> Result<Stmt, String> {
+        let expression = if self.match_symbol("(") {
+            let value = self.expression()?;
+            self.expect_symbol(")")?;
+            value
+        } else {
+            self.expression()?
+        };
+
+        Ok(Stmt::Print(expression))
+    }
+
+    fn if_statement(&mut self) -> Result<Stmt, String> {
+        let condition = if self.match_symbol("(") {
+            let condition = self.expression()?;
+            self.expect_symbol(")")?;
+            condition
+        } else {
+            self.expression()?
+        };
+
+        let then_block = self.block()?;
+
+        self.skip_newlines();
+
+        let else_block = if self.match_keyword("else") {
+            if self.match_keyword("if") {
+                let nested = self.if_statement()?;
+                vec![nested]
             } else {
-                Vec::new()
-            };
-
-            return Ok(Stmt::If {
-                condition,
-                then_block,
-                else_block,
-            });
-        }
-
-        if self.keyword("while") {
-            self.take();
-
-            let condition = self.expression(0)?;
-            let body = self.block()?;
-
-            return Ok(Stmt::While { condition, body });
-        }
-
-        if self.keyword("for") {
-            self.take();
-
-            let variable = self.ident()?;
-
-            if !self.keyword("in") {
-                return Err("Expected 'in' after for variable".into());
+                self.block()?
             }
+        } else {
+            Vec::new()
+        };
 
-            self.take();
+        Ok(Stmt::If {
+            condition,
+            then_block,
+            else_block,
+        })
+    }
 
-            let iterable = self.expression(0)?;
-            let body = self.block()?;
+    fn while_statement(&mut self) -> Result<Stmt, String> {
+        let condition = if self.match_symbol("(") {
+            let condition = self.expression()?;
+            self.expect_symbol(")")?;
+            condition
+        } else {
+            self.expression()?
+        };
 
-            return Ok(Stmt::For {
-                variable,
-                iterable,
-                body,
-            });
+        let body = self.block()?;
+
+        Ok(Stmt::While {
+            condition,
+            body,
+        })
+    }
+
+    fn for_statement(&mut self) -> Result<Stmt, String> {
+        let variable = self.expect_ident()?;
+
+        if !self.match_keyword("in") {
+            return Err(self.error("Expected 'in' after loop variable"));
         }
 
-        if self.keyword("fn") {
-            self.take();
+        let iterable = self.expression()?;
 
-            let name = self.ident()?;
-            self.expect("(")?;
+        let body = self.block()?;
 
-            let mut params = Vec::new();
+        Ok(Stmt::For {
+            variable,
+            iterable,
+            body,
+        })
+    }
 
-            if !self.symbol(")") {
-                loop {
-                    params.push(self.ident()?);
+    fn function_statement(&mut self) -> Result<Stmt, String> {
+        let name = self.expect_ident()?;
 
-                    if self.symbol(",") {
-                        self.take();
-                    } else {
-                        break;
+        self.expect_symbol("(")?;
+
+        let mut params = Vec::new();
+
+        if !self.check_symbol(")") {
+            loop {
+                let parameter = self.expect_ident()?;
+
+                if params.contains(&parameter) {
+                    return Err(self.error(&format!(
+                        "Duplicate function parameter '{}'",
+                        parameter
+                    )));
+                }
+
+                params.push(parameter);
+
+                if !self.match_symbol(",") {
+                    break;
+                }
+
+                if self.check_symbol(")") {
+                    return Err(self.error(
+                        "Expected a parameter after ','"
+                    ));
+                }
+            }
+        }
+
+        self.expect_symbol(")")?;
+
+        let body = self.block()?;
+
+        Ok(Stmt::Function {
+            name,
+            params,
+            body,
+        })
+    }
+
+    fn return_statement(&mut self) -> Result<Stmt, String> {
+        if self.is_end()
+            || matches!(
+                self.peek().map(|token| &token.kind),
+                Some(TokenKind::Newline)
+            )
+            || self.check_symbol(";")
+            || self.check_symbol("}")
+        {
+            return Ok(Stmt::Return(None));
+        }
+
+        let value = self.expression()?;
+
+        Ok(Stmt::Return(Some(value)))
+    }
+
+    fn expression_statement(&mut self) -> Result<Stmt, String> {
+        let expression = self.expression()?;
+
+        if self.match_symbol("=") {
+            let value = self.expression()?;
+
+            return match expression {
+                Expr::Variable(name) => {
+                    Ok(Stmt::Assign {
+                        name,
+                        value,
+                    })
+                }
+
+                Expr::Index(array, index) => {
+                    match *array {
+                        Expr::Variable(name) => {
+                            Ok(Stmt::IndexAssign {
+                                name,
+                                index: *index,
+                                value,
+                            })
+                        }
+
+                        _ => Err(self.error(
+                            "Array assignment requires a variable"
+                        )),
                     }
                 }
-            }
 
-            self.expect(")")?;
-            let body = self.block()?;
-
-            return Ok(Stmt::Function { name, params, body });
-        }
-
-        if self.keyword("return") {
-            self.take();
-
-            let value = if self.peek().is_none()
-                || matches!(self.peek(), Some(TokenKind::Newline))
-                || self.symbol("}")
-                || self.symbol(";")
-            {
-                None
-            } else {
-                Some(self.expression(0)?)
+                _ => Err(self.error(
+                    "Invalid assignment target"
+                )),
             };
-
-            return Ok(Stmt::Return(value));
         }
 
-        if self.keyword("print") {
-            self.take();
-            self.expect("(")?;
-
-            let value = self.expression(0)?;
-            self.expect(")")?;
-
-            return Ok(Stmt::Print(value));
-        }
-
-        if let Some(TokenKind::Ident(name)) = self.peek().cloned() {
-            if matches!(
-                self.tokens.get(self.pos + 1).map(|t| &t.kind),
-                Some(TokenKind::Symbol(s)) if s == "="
-            ) {
-                self.take();
-                self.take();
-
-                let value = self.expression(0)?;
-                return Ok(Stmt::Assign { name, value });
-            }
-
-            if matches!(
-                self.tokens.get(self.pos + 1).map(|t| &t.kind),
-                Some(TokenKind::Symbol(s)) if s == "["
-            ) {
-                self.take();
-                self.take();
-
-                let index = self.expression(0)?;
-                self.expect("]")?;
-
-                if self.symbol("=") {
-                    self.take();
-                    let value = self.expression(0)?;
-
-                    return Ok(Stmt::IndexAssign {
-                        name,
-                        index,
-                        value,
-                    });
-                }
-
-                return Err("Expected '=' after array index".into());
-            }
-        }
-
-        Ok(Stmt::Expression(self.expression(0)?))
+        Ok(Stmt::Expression(expression))
     }
 
-    fn precedence(op: &str) -> u8 {
-        match op {
-            "||" => 1,
-            "&&" => 2,
-            "==" | "!=" => 3,
-            ">" | "<" | ">=" | "<=" => 4,
-            "+" | "-" => 5,
-            "*" | "/" | "%" => 6,
-            _ => 0,
+    fn precedence(operator: &str) -> Option<u8> {
+        match operator {
+            "||" => Some(1),
+            "&&" => Some(2),
+            "==" | "!=" => Some(3),
+            ">" | ">=" | "<" | "<=" => Some(4),
+            "+" | "-" => Some(5),
+            "*" | "/" | "%" => Some(6),
+            _ => None,
         }
     }
 
-    fn expression(&mut self, min: u8) -> Result<Expr, String> {
-        let mut left = self.primary()?;
+    fn expression(&mut self) -> Result<Expr, String> {
+        self.binary_expression(0)
+    }
+
+    fn binary_expression(
+        &mut self,
+        minimum_precedence: u8,
+    ) -> Result<Expr, String> {
+        let mut left = self.unary_expression()?;
 
         loop {
-            if self.symbol("[") {
-                self.take();
-                let index = self.expression(0)?;
-                self.expect("]")?;
+            let operator = match self.peek() {
+                Some(Token {
+                    kind: TokenKind::Symbol(operator),
+                    ..
+                }) => operator.clone(),
 
-                left = Expr::Index(Box::new(left), Box::new(index));
-                continue;
-            }
-
-            let op = match self.peek() {
-                Some(TokenKind::Symbol(s)) => s.clone(),
                 _ => break,
             };
 
-            let prec = Self::precedence(&op);
-
-            if prec == 0 || prec < min {
-                break;
-            }
+            let precedence = match Self::precedence(&operator) {
+                Some(value) if value >= minimum_precedence => value,
+                _ => break,
+            };
 
             self.take();
-            let right = self.expression(prec + 1)?;
 
-            left = Expr::Binary(Box::new(left), op, Box::new(right));
+            let right = self.binary_expression(precedence + 1)?;
+
+            left = Expr::Binary(
+                Box::new(left),
+                operator,
+                Box::new(right),
+            );
         }
 
         Ok(left)
     }
 
+    fn unary_expression(&mut self) -> Result<Expr, String> {
+        if self.match_symbol("-") {
+            return Ok(Expr::Unary(
+                "-".to_string(),
+                Box::new(self.unary_expression()?),
+            ));
+        }
+
+        if self.match_symbol("!") {
+            return Ok(Expr::Unary(
+                "!".to_string(),
+                Box::new(self.unary_expression()?),
+            ));
+        }
+
+        self.primary()
+    }
+
     fn primary(&mut self) -> Result<Expr, String> {
-        match self.take() {
-            Some(TokenKind::Number(n)) => {
-                Ok(Expr::Literal(Value::Number(n)))
+        let token = self.take().ok_or_else(|| {
+            self.error("Expected an expression")
+        })?;
+
+        let mut expression = match token.kind {
+            TokenKind::Number(number) => {
+                Expr::Literal(Value::Number(number))
             }
 
-            Some(TokenKind::String(s)) => {
-                Ok(Expr::Literal(Value::String(s)))
+            TokenKind::String(value) => {
+                Expr::Literal(Value::String(value))
             }
 
-            Some(TokenKind::Ident(name)) if name == "true" => {
-                Ok(Expr::Literal(Value::Bool(true)))
-            }
+            TokenKind::Ident(name) => {
+                match name.as_str() {
+                    "true" => Expr::Literal(Value::Bool(true)),
+                    "false" => Expr::Literal(Value::Bool(false)),
+                    "null" => Expr::Literal(Value::Null),
 
-            Some(TokenKind::Ident(name)) if name == "false" => {
-                Ok(Expr::Literal(Value::Bool(false)))
-            }
+                    _ => {
+                        if self.match_symbol("(") {
+                            let mut arguments = Vec::new();
 
-            Some(TokenKind::Ident(name)) if name == "null" => {
-                Ok(Expr::Literal(Value::Null))
-            }
+                            if !self.check_symbol(")") {
+                                loop {
+                                    arguments.push(self.expression()?);
 
-            Some(TokenKind::Ident(name)) => {
-                if self.symbol("(") {
-                    self.take();
+                                    if !self.match_symbol(",") {
+                                        break;
+                                    }
 
-                    let mut args = Vec::new();
-
-                    if !self.symbol(")") {
-                        loop {
-                            args.push(self.expression(0)?);
-
-                            if self.symbol(",") {
-                                self.take();
-                            } else {
-                                break;
+                                    if self.check_symbol(")") {
+                                        return Err(self.error(
+                                            "Expected an argument after ','"
+                                        ));
+                                    }
+                                }
                             }
+
+                            self.expect_symbol(")")?;
+
+                            Expr::Call(name, arguments)
+                        } else {
+                            Expr::Variable(name)
                         }
                     }
-
-                    self.expect(")")?;
-                    Ok(Expr::Call(name, args))
-                } else {
-                    Ok(Expr::Variable(name))
                 }
             }
 
-            Some(TokenKind::Symbol(s)) if s == "[" => {
-                let mut items = Vec::new();
+            TokenKind::Symbol(symbol) if symbol == "(" => {
+                let expression = self.expression()?;
+                self.expect_symbol(")")?;
+                expression
+            }
 
-                if !self.symbol("]") {
+            TokenKind::Symbol(symbol) if symbol == "[" => {
+                let mut elements = Vec::new();
+
+                if !self.check_symbol("]") {
                     loop {
-                        items.push(self.expression(0)?);
+                        elements.push(self.expression()?);
 
-                        if self.symbol(",") {
-                            self.take();
-                        } else {
+                        if !self.match_symbol(",") {
+                            break;
+                        }
+
+                        if self.check_symbol("]") {
                             break;
                         }
                     }
                 }
 
-                self.expect("]")?;
-                Ok(Expr::Array(items))
+                self.expect_symbol("]")?;
+
+                Expr::Array(elements)
             }
 
-            Some(TokenKind::Symbol(s)) if s == "(" => {
-                let expr = self.expression(0)?;
-                self.expect(")")?;
-                Ok(expr)
+            _ => {
+                return Err(format!(
+                    "Line {}, column {}: expected an expression",
+                    token.line,
+                    token.column
+                ));
             }
+        };
 
-            Some(TokenKind::Symbol(s)) if s == "-" || s == "!" => {
-                let expr = self.primary()?;
-                Ok(Expr::Unary(s, Box::new(expr)))
+        loop {
+            if self.match_symbol("[") {
+                let index = self.expression()?;
+
+                self.expect_symbol("]")?;
+
+                expression = Expr::Index(
+                    Box::new(expression),
+                    Box::new(index),
+                );
+            } else {
+                break;
             }
-
-            _ => Err("Expected an expression".into()),
         }
+
+        Ok(expression)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lexer::tokenize;
+
+    fn parse(source: &str) -> Result<Vec<Stmt>, String> {
+        let tokens = tokenize(source)?;
+        let mut parser = Parser::new(tokens);
+        parser.program()
+    }
+
+    #[test]
+    fn parses_variable_declaration() {
+        let result = parse("let age = 25");
+
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap().len(), 1);
+    }
+
+    #[test]
+    fn parses_mutable_variable() {
+        let result = parse("var score = 10");
+
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn parses_if_statement() {
+        let result = parse(
+            "if true {\nprint(10)\n}"
+        );
+
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn parses_if_else_statement() {
+        let result = parse(
+            "if true {\nprint(1)\n} else {\nprint(2)\n}"
+        );
+
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn parses_while_loop() {
+        let result = parse(
+            "var i = 0\nwhile i < 3 {\ni = i + 1\n}"
+        );
+
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn parses_for_loop() {
+        let result = parse(
+            "for item in [1, 2, 3] {\nprint(item)\n}"
+        );
+
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn parses_function() {
+        let result = parse(
+            "fn add(a, b) {\nreturn a + b\n}"
+        );
+
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn detects_duplicate_parameters() {
+        let result = parse(
+            "fn add(a, a) {\nreturn a\n}"
+        );
+
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Duplicate"));
+    }
+
+    #[test]
+    fn detects_missing_closing_brace() {
+        let result = parse(
+            "if true {\nprint(10)"
+        );
+
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("}"));
+    }
+
+    #[test]
+    fn detects_missing_closing_parenthesis() {
+        let result = parse("print(10");
+
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn parses_array_assignment() {
+        let result = parse(
+            "var scores = [5, 10, 15]\nscores[1] = 50"
+        );
+
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn parses_function_call() {
+        let result = parse(
+            "fn add(a, b) {\nreturn a + b\n}\nprint(add(2, 3))"
+        );
+
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn parses_operator_precedence() {
+        let result = parse("let result = 2 + 3 * 4");
+
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn parses_boolean_operators() {
+        let result = parse(
+            "let result = true && false || true"
+        );
+
+        assert!(result.is_ok());
     }
 }
