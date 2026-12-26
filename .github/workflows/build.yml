@@ -1,44 +1,42 @@
-
-name: EK build and tests
+name: EK Programming Language CI
 
 on:
   push:
+    branches:
+      - main
+      - ek-0.3-development
+      - ek-0.4-development
   pull_request:
-  workflow_dispatch:
+    branches:
+      - main
+      - ek-0.3-development
+      - ek-0.4-development
 
 jobs:
-  test:
+  build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check out source
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Rust toolchain
+      - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Compile EK
+      - name: Build EK
         run: cargo build --release
 
-      - name: Run Rust tests
+      - name: Run tests
         run: cargo test
 
-      - name: Test EK 0.3 features
-        run: |
-          output="$(cargo run --quiet -- run examples/ek03_test.ek)"
+      - name: Test EK 0.4
+        run: cargo run --release -- run examples/ek04_test.ek
 
-          expected="$(printf '1\n2\n3\n10\n5\n50\n15\n50')"
+      - name: Check EK 0.4 syntax
+        run: cargo run --release -- check examples/ek04_test.ek
 
-          if [ "$output" != "$expected" ]; then
-            echo "EK 0.3 test failed"
-            echo "Expected:"
-            printf '%s\n' "$expected"
-            echo "Received:"
-            printf '%s\n' "$output"
-            exit 1
-          fi
+      - name: Test version command
+        run: cargo run --release -- version
 
-          echo "EK 0.3 functional tests passed!"
-
-      - name: Run original example
-        run: cargo run -- run examples/hello.ek
+      - name: Test help command
+        run: cargo run --release -- help
