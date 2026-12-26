@@ -9,14 +9,36 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
+
       - name: Compile EK
         run: cargo build --release
-      - name: Run EK tests
+
+      - name: Run Rust tests
         run: cargo test
-      - name: Run EK example
+
+      - name: Test EK 0.3 features
+        run: |
+          output="$(cargo run --quiet -- run examples/ek03_test.ek)"
+
+          expected="$(printf '1\n2\n3\n10\n5\n50\n15\n50')"
+
+          if [ "$output" != "$expected" ]; then
+            echo "EK 0.3 test failed"
+            echo "Expected:"
+            printf '%s\n' "$expected"
+            echo "Received:"
+            printf '%s\n' "$output"
+            exit 1
+          fi
+
+          echo "EK 0.3 functional tests passed!"
+
+      - name: Run original example
         run: cargo run -- run examples/hello.ek
