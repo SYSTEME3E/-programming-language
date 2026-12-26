@@ -1,8 +1,15 @@
+// EK Programming Language - Hello World
 
-// EK 0.1 — first executable example
-let name = "EK"
-var year = 2026
+print("Hello, World!")
 
-print("Welcome to " + name)
-print("Project year: " + year)
-print(10 + 5 * 2)
+let language = "EK"
+let version = "0.4.0"
+
+print(language)
+print(version)
+
+fn greet(name) {
+    print("Hello, " + name)
+}
+
+greet("Developer")
