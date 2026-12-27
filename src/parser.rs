@@ -1,6 +1,5 @@
 
-
-use crate::ast::{Expr, Stmt};
+use crate::ast::{Expr, Position, Stmt};
 use crate::lexer::{Token, TokenKind};
 use crate::value::Value;
 
@@ -41,9 +40,7 @@ impl Parser {
         if let Some(token) = self.peek() {
             format!(
                 "Line {}, column {}: {}",
-                token.line,
-                token.column,
-                message
+                token.line, token.column, message
             )
         } else if let Some(token) = self.previous() {
             format!(
@@ -54,6 +51,25 @@ impl Parser {
             )
         } else {
             format!("Parser error: {}", message)
+        }
+    }
+
+    fn current_position(&self) -> Position {
+        if let Some(token) = self.peek() {
+            Position {
+                line: token.line,
+                column: token.column,
+            }
+        } else if let Some(token) = self.previous() {
+            Position {
+                line: token.line,
+                column: token.column + 1,
+            }
+        } else {
+            Position {
+                line: 1,
+                column: 1,
+            }
         }
     }
 
@@ -139,9 +155,9 @@ impl Parser {
                 && !self.check_symbol(";")
                 && !self.check_symbol("}")
             {
-                return Err(self.error(
-                    "Expected a newline or ';' after statement"
-                ));
+                return Err(
+                    self.error("Expected a newline or ';' after statement")
+                );
             }
 
             self.skip_newlines();
@@ -168,9 +184,9 @@ impl Parser {
                 )
                 && !self.check_symbol(";")
             {
-                return Err(self.error(
-                    "Expected a newline or ';' inside block"
-                ));
+                return Err(
+                    self.error("Expected a newline or ';' inside block")
+                );
             }
 
             self.skip_newlines();
@@ -188,39 +204,29 @@ impl Parser {
     fn statement(&mut self) -> Result<Stmt, String> {
         self.skip_newlines();
 
-        if self.match_keyword("let") {
-            return self.declaration(false);
-        }
+        let position = self.current_position();
 
-        if self.match_keyword("var") {
-            return self.declaration(true);
-        }
+        let statement = if self.match_keyword("let") {
+            self.declaration(false)?
+        } else if self.match_keyword("var") {
+            self.declaration(true)?
+        } else if self.match_keyword("print") {
+            self.print_statement()?
+        } else if self.match_keyword("if") {
+            self.if_statement()?
+        } else if self.match_keyword("while") {
+            self.while_statement()?
+        } else if self.match_keyword("for") {
+            self.for_statement()?
+        } else if self.match_keyword("fn") {
+            self.function_statement()?
+        } else if self.match_keyword("return") {
+            self.return_statement()?
+        } else {
+            self.expression_statement()?
+        };
 
-        if self.match_keyword("print") {
-            return self.print_statement();
-        }
-
-        if self.match_keyword("if") {
-            return self.if_statement();
-        }
-
-        if self.match_keyword("while") {
-            return self.while_statement();
-        }
-
-        if self.match_keyword("for") {
-            return self.for_statement();
-        }
-
-        if self.match_keyword("fn") {
-            return self.function_statement();
-        }
-
-        if self.match_keyword("return") {
-            return self.return_statement();
-        }
-
-        self.expression_statement()
+        Ok(Stmt::Located(Box::new(statement), position))
     }
 
     fn declaration(&mut self, mutable: bool) -> Result<Stmt, String> {
@@ -260,22 +266,20 @@ impl Parser {
 
         let then_block = self.block()?;
 
-        // Mémoriser la position avant de chercher un éventuel else.
         let position_before_else = self.current;
 
-        // Autoriser else sur la même ligne ou sur la ligne suivante.
         self.skip_newlines();
 
         let else_block = if self.match_keyword("else") {
             if self.match_keyword("if") {
+                let position = self.current_position();
                 let nested = self.if_statement()?;
-                vec![nested]
+
+                vec![Stmt::Located(Box::new(nested), position)]
             } else {
                 self.block()?
             }
         } else {
-            // Aucun else : restaurer les séparateurs de lignes.
-            // Le bloc parent pourra alors les traiter normalement.
             self.current = position_before_else;
             Vec::new()
         };
@@ -347,9 +351,9 @@ impl Parser {
                 }
 
                 if self.check_symbol(")") {
-                    return Err(self.error(
-                        "Expected a parameter after ','"
-                    ));
+                    return Err(
+                        self.error("Expected a parameter after ','")
+                    );
                 }
             }
         }
@@ -386,9 +390,14 @@ impl Parser {
         let expression = self.expression()?;
 
         if self.match_symbol("=") {
+            let target = match expression {
+                Expr::Located(inner, _) => *inner,
+                other => other,
+            };
+
             let value = self.expression()?;
 
-            return match expression {
+            return match target {
                 Expr::Variable(name) => {
                     Ok(Stmt::Assign {
                         name,
@@ -412,9 +421,7 @@ impl Parser {
                     }
                 }
 
-                _ => Err(self.error(
-                    "Invalid assignment target"
-                )),
+                _ => Err(self.error("Invalid assignment target")),
             };
         }
 
@@ -434,7 +441,10 @@ impl Parser {
     }
 
     fn expression(&mut self) -> Result<Expr, String> {
-        self.binary_expression(0)
+        let position = self.current_position();
+        let expression = self.binary_expression(0)?;
+
+        Ok(Expr::Located(Box::new(expression), position))
     }
 
     fn binary_expression(
@@ -624,9 +634,7 @@ mod tests {
 
     #[test]
     fn parses_if_statement() {
-        let result = parse(
-            "if true {\nprint(10)\n}"
-        );
+        let result = parse("if true {\nprint(10)\n}");
 
         assert!(result.is_ok());
     }
@@ -679,9 +687,7 @@ mod tests {
 
     #[test]
     fn detects_missing_closing_brace() {
-        let result = parse(
-            "if true {\nprint(10)"
-        );
+        let result = parse("if true {\nprint(10)");
 
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("}"));
