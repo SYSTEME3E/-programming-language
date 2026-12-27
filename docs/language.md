@@ -11,9 +11,19 @@ Every `ek` code block in this file is run by `tests/docs.rs`.
 - Identifiers use ASCII letters, digits and `_`, and cannot start with a digit.
   Strings may contain any Unicode text.
 - Keywords: `let`, `var`, `print`, `if`, `else`, `while`, `for`, `in`, `fn`,
-  `return`, `true`, `false`, `null`. Do not use them as names (see Known limits).
+  `return`, `true`, `false`, `null`. They are reserved and cannot be used as names.
 
-An expression cannot be split over several lines, even inside `()` or `[]`.
+An expression can continue on the next line only inside `()` or `[]`.
+
+```ek
+let numbers = [
+    10,
+    20,
+]
+print (numbers[0] +
+    numbers[1])
+```
+
 The opening `{` of a block stays on the same line as its statement.
 
 ## 2. Types
@@ -195,6 +205,5 @@ print total      // 5
 
 ## Known limits
 
-- Keywords are not reserved yet. `let print = 1` is accepted but confusing.
 - No modules, objects, maps or standard library functions.
 - No bytecode, virtual machine, `.ekb` or `.eke` format.
