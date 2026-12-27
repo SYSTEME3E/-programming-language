@@ -6,7 +6,7 @@ mod parser;
 mod runtime;
 mod value;
 
-use std::{env, fs, process};
+use std::{env, fs, process, thread};
 
 use lexer::tokenize;
 use parser::Parser;
@@ -63,7 +63,21 @@ fn run_file(path: &str, execute: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// Pile du thread de l'interpréteur : les expressions profondes en consomment beaucoup.
+const STACK_SIZE: usize = 64 * 1024 * 1024;
+
 fn main() {
+    let interpreter = thread::Builder::new()
+        .stack_size(STACK_SIZE)
+        .spawn(cli)
+        .expect("EK error: cannot start the interpreter");
+
+    if interpreter.join().is_err() {
+        process::exit(101);
+    }
+}
+
+fn cli() {
     let args: Vec<String> = env::args().collect();
 
     if args.len() < 2 {
