@@ -17,6 +17,7 @@ fn test_missing_arguments() {
     assert!(stdout.contains("Usage:"));
 }
 
+
 #[test]
 fn test_invalid_file_extension() {
     let output = ek_command()
