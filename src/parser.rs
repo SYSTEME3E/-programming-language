@@ -9,6 +9,12 @@ const MAX_DEPTH: usize = 200;
 /// Nombre maximal d'opérateurs et d'indexations dans une instruction.
 const MAX_OPERATORS: usize = 1000;
 
+/// Mots réservés : ils ne peuvent pas servir de noms.
+const KEYWORDS: [&str; 13] = [
+    "let", "var", "print", "if", "else", "while", "for", "in", "fn", "return", "true", "false",
+    "null",
+];
+
 pub struct Parser {
     tokens: Vec<Token>,
     current: usize,
@@ -129,6 +135,10 @@ impl Parser {
                 kind: TokenKind::Ident(name),
                 ..
             }) => {
+                if KEYWORDS.contains(&name.as_str()) {
+                    return Err(self.error(&format!("'{name}' is a reserved keyword")));
+                }
+
                 let name = name.clone();
                 self.current += 1;
                 Ok(name)
@@ -557,6 +567,13 @@ impl Parser {
                     "true" => Expr::Literal(Value::Bool(true)),
                     "false" => Expr::Literal(Value::Bool(false)),
                     "null" => Expr::Literal(Value::Null),
+
+                    keyword if KEYWORDS.contains(&keyword) => {
+                        return Err(format!(
+                            "Line {}, column {}: '{}' is a reserved keyword",
+                            token.line, token.column, keyword
+                        ));
+                    }
 
                     _ => {
                         if self.match_symbol("(") {
