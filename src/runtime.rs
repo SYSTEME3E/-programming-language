@@ -5,6 +5,9 @@ use crate::ast::{Expr, Position, Stmt};
 use crate::environment::Environment;
 use crate::value::Value;
 
+/// Nombre maximal d'appels de fonctions imbriqués.
+const MAX_CALL_DEPTH: usize = 1000;
+
 #[derive(Clone)]
 struct Function {
     params: Vec<String>,
@@ -19,6 +22,7 @@ enum Flow {
 pub struct Runtime {
     env: Environment,
     functions: HashMap<String, Function>,
+    call_depth: usize,
 }
 
 impl Runtime {
@@ -26,6 +30,7 @@ impl Runtime {
         Self {
             env: Environment::new(),
             functions: HashMap::new(),
+            call_depth: 0,
         }
     }
 
@@ -231,7 +236,14 @@ impl Runtime {
             ));
         }
 
-        self.env.push_scope();
+        if self.call_depth >= MAX_CALL_DEPTH {
+            return Err(format!("Recursion limit exceeded in function {name}"));
+        }
+
+        self.call_depth += 1;
+
+        // Portée lexicale : la fonction ne voit pas les variables de l'appelant.
+        let caller = self.env.enter_function();
 
         let result = (|| {
             for (param, value) in function.params.iter().zip(args) {
@@ -244,7 +256,8 @@ impl Runtime {
             }
         })();
 
-        self.env.pop_scope();
+        self.env.leave_function(caller);
+        self.call_depth -= 1;
 
         result
     }
