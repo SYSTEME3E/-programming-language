@@ -38,14 +38,14 @@ fn run_file(path: &str, execute: bool) -> Result<(), String> {
 
     let tokens = tokenize(&source)
         .map_err(|error| {
-            format!("Lexer error: {error}")
+            format!("{path}: Lexer error: {error}")
         })?;
 
     let mut parser = Parser::new(tokens);
 
     let program = parser.program()
         .map_err(|error| {
-            format!("Syntax error: {error}")
+            format!("{path}: Syntax error: {error}")
         })?;
 
     if !execute {
@@ -57,7 +57,7 @@ fn run_file(path: &str, execute: bool) -> Result<(), String> {
 
     runtime.run(&program)
         .map_err(|error| {
-            format!("Runtime error: {error}")
+            format!("{path}: Runtime error: {error}")
         })?;
 
     Ok(())
