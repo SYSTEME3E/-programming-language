@@ -490,15 +490,12 @@ impl Parser {
     ) -> Result<Expr, String> {
         let position = self.current_position();
         let mut left = self.unary_expression()?;
-        loop {
-            let operator = match self.peek() {
-                Some(Token {
-                    kind: TokenKind::Symbol(operator),
-                    ..
-                }) => operator.clone(),
-
-                _ => break,
-            };
+        while let Some(Token {
+            kind: TokenKind::Symbol(operator),
+            ..
+        }) = self.peek()
+        {
+            let operator = operator.clone();
 
             let precedence = match Self::precedence(&operator) {
                 Some(value) if value >= minimum_precedence => value,
