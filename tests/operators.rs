@@ -13,6 +13,7 @@ fn run_ek(source: &str) -> (bool, String, String) {
         id
     );
 
+    
     fs::write(&path, source).expect("Cannot create test file");
 
     let output = Command::new(env!("CARGO_BIN_EXE_ek"))
