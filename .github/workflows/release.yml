@@ -1,4 +1,4 @@
-name: Release candidate
+name: Release
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 env:
-  VERSION: 0.4.0-rc1
+  VERSION: 0.4.0
 
 jobs:
   package:
@@ -74,3 +74,43 @@ jobs:
             dist/*.zip
             dist/*.sha256
           if-no-files-found: error
+
+  draft:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'NOTES'
+          First release of EK 0.4, an experimental interpreted language.
+
+          - Variables, numbers, strings, booleans, null and arrays
+          - Conditions, while and for loops
+          - Functions with lexical scoping and recursion
+          - Errors reported with file, line and column
+          - Distinct exit codes
+
+          Changes for existing programs:
+          - A function no longer sees the local variables of its caller.
+          - Keywords can no longer be used as names.
+
+          No modules, standard library or virtual machine yet.
+          See docs/language.md for the rules and limits.
+          NOTES
+          gh release create "v$VERSION" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "EK $VERSION" \
+            --notes-file notes.md \
+            --draft
