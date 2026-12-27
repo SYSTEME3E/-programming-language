@@ -12,9 +12,11 @@ impl Value {
     pub fn display(&self) -> String {
         match self {
             Value::Number(n) => {
-                if n.fract() == 0.0 {
-                    format!("{}", *n as i64)
+                if *n == 0.0 {
+                    // Évite d'afficher "-0".
+                    "0".to_string()
                 } else {
+                    // Rust affiche les entiers sans ".0", quelle que soit leur taille.
                     n.to_string()
                 }
             }
