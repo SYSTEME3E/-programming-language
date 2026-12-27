@@ -8,6 +8,9 @@ struct Variable {
     mutable: bool,
 }
 
+/// Portées locales mises de côté pendant un appel de fonction.
+pub struct CallerScopes(Vec<HashMap<String, Variable>>);
+
 pub struct Environment {
     scopes: Vec<HashMap<String, Variable>>,
 }
@@ -27,6 +30,20 @@ impl Environment {
         if self.scopes.len() > 1 {
             self.scopes.pop();
         }
+    }
+
+    /// Masque les portées locales de l'appelant : seule la portée globale
+    /// reste visible, plus une nouvelle portée pour la fonction.
+    pub fn enter_function(&mut self) -> CallerScopes {
+        let hidden = self.scopes.split_off(1);
+        self.scopes.push(HashMap::new());
+        CallerScopes(hidden)
+    }
+
+    /// Supprime les portées de la fonction et rétablit celles de l'appelant.
+    pub fn leave_function(&mut self, caller: CallerScopes) {
+        self.scopes.truncate(1);
+        self.scopes.extend(caller.0);
     }
 
     pub fn declare(
