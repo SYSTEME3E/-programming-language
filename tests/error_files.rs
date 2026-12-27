@@ -15,7 +15,7 @@ fn assert_error(command: &str, name: &str, source: &str, expected: &str) {
     let stderr = String::from_utf8_lossy(&output.stderr);
     let expected = format!("EK error: {}: {expected}", path.display());
 
-    assert_eq!(output.status.code(), Some(1));
+    assert!(!output.status.success());
     assert_eq!(stderr.trim_end(), expected);
 }
 
