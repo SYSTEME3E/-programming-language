@@ -1,4 +1,3 @@
-
 # EK 0.4 Language Guide
 
 This guide describes what the EK 0.4 interpreter does today. EK is experimental.
@@ -203,6 +202,18 @@ print total      // 5
 | Operators and indexings in one statement       | 1,000     |
 | Nested function calls                          | 1,000     |
 | Iterations of one `while` loop                 | 1,000,000 |
+
+## 9. Command line
+
+`ek run <file.ek>` executes a program. `ek check <file.ek>` only checks its syntax.
+
+| Exit code | Meaning               |
+|-----------|-----------------------|
+| 0         | success               |
+| 1         | runtime error         |
+| 2         | incorrect usage       |
+| 3         | file cannot be read   |
+| 4         | lexer or syntax error |
 
 ## Known limits
 
