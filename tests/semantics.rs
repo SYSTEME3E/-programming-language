@@ -28,6 +28,7 @@ fn run_ek(source: &str) -> (bool, String) {
     (output.status.success(), stderr)
 }
 
+
 #[test]
 fn test_immutable_variable() {
     let (success, error) = run_ek(
