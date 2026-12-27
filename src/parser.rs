@@ -92,10 +92,7 @@ impl Parser {
         if self.match_symbol(symbol) {
             Ok(())
         } else {
-            Err(self.error(&format!(
-                "Expected '{}'",
-                symbol
-            )))
+            Err(self.error(&format!("Expected '{}'", symbol)))
         }
     }
 
@@ -262,6 +259,10 @@ impl Parser {
 
         let then_block = self.block()?;
 
+        // Mémoriser la position avant de chercher un éventuel else.
+        let position_before_else = self.current;
+
+        // Autoriser else sur la même ligne ou sur la ligne suivante.
         self.skip_newlines();
 
         let else_block = if self.match_keyword("else") {
@@ -272,6 +273,9 @@ impl Parser {
                 self.block()?
             }
         } else {
+            // Aucun else : restaurer les séparateurs de lignes.
+            // Le bloc parent pourra alors les traiter normalement.
+            self.current = position_before_else;
             Vec::new()
         };
 
