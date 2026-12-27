@@ -2,6 +2,12 @@
 use crate::value::Value;
 
 #[derive(Clone, Debug)]
+pub struct Position {
+    pub line: usize,
+    pub column: usize,
+}
+
+#[derive(Clone, Debug)]
 pub enum Expr {
     Literal(Value),
     Variable(String),
@@ -10,6 +16,8 @@ pub enum Expr {
     Unary(String, Box<Expr>),
     Binary(Box<Expr>, String, Box<Expr>),
     Call(String, Vec<Expr>),
+
+    Located(Box<Expr>, Position),
 }
 
 #[derive(Clone, Debug)]
@@ -50,4 +58,6 @@ pub enum Stmt {
         body: Vec<Stmt>,
     },
     Return(Option<Expr>),
+
+    Located(Box<Stmt>, Position),
 }
