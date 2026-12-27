@@ -1,10 +1,17 @@
+
 use std::fs;
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static COUNTER: AtomicUsize = AtomicUsize::new(0);
 
 fn run_ek(source: &str) -> (bool, String) {
+    let id = COUNTER.fetch_add(1, Ordering::Relaxed);
+
     let path = format!(
-        "tests/temp_{}.ek",
-        std::process::id()
+        "tests/temp_{}_{}.ek",
+        std::process::id(),
+        id
     );
 
     fs::write(&path, source).expect("Cannot create test file");
