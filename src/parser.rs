@@ -3,9 +3,17 @@ use crate::ast::{Expr, Position, Stmt};
 use crate::lexer::{Token, TokenKind};
 use crate::value::Value;
 
+/// Profondeur maximale d'imbrication (blocs, parenthèses, opérateurs unaires).
+const MAX_DEPTH: usize = 200;
+
+/// Nombre maximal d'opérateurs et d'indexations dans une instruction.
+const MAX_OPERATORS: usize = 1000;
+
 pub struct Parser {
     tokens: Vec<Token>,
     current: usize,
+    depth: usize,
+    operators: usize,
 }
 
 impl Parser {
@@ -13,6 +21,8 @@ impl Parser {
         Self {
             tokens,
             current: 0,
+            depth: 0,
+            operators: 0,
         }
     }
 
@@ -114,11 +124,15 @@ impl Parser {
     }
 
     fn expect_ident(&mut self) -> Result<String, String> {
-        match self.take() {
+        match self.peek() {
             Some(Token {
                 kind: TokenKind::Ident(name),
                 ..
-            }) => Ok(name),
+            }) => {
+                let name = name.clone();
+                self.current += 1;
+                Ok(name)
+            }
 
             _ => Err(self.error("Expected an identifier")),
         }
@@ -166,7 +180,34 @@ impl Parser {
         Ok(statements)
     }
 
+    fn enter(&mut self) -> Result<(), String> {
+        if self.depth >= MAX_DEPTH {
+            return Err(self.error("Code is nested too deeply"));
+        }
+
+        self.depth += 1;
+        Ok(())
+    }
+
+    // Une longue chaîne produit un arbre profond, comme l'imbrication.
+    fn count_operator(&mut self) -> Result<(), String> {
+        self.operators += 1;
+
+        if self.operators > MAX_OPERATORS {
+            return Err(self.error("Expression is too long"));
+        }
+
+        Ok(())
+    }
+
     fn block(&mut self) -> Result<Vec<Stmt>, String> {
+        self.enter()?;
+        let result = self.block_body();
+        self.depth -= 1;
+        result
+    }
+
+    fn block_body(&mut self) -> Result<Vec<Stmt>, String> {
         self.expect_symbol("{")?;
 
         let mut statements = Vec::new();
@@ -203,6 +244,7 @@ impl Parser {
 
     fn statement(&mut self) -> Result<Stmt, String> {
         self.skip_newlines();
+        self.operators = 0;
 
         let position = self.current_position();
 
@@ -244,25 +286,11 @@ impl Parser {
     }
 
     fn print_statement(&mut self) -> Result<Stmt, String> {
-        let expression = if self.match_symbol("(") {
-            let value = self.expression()?;
-            self.expect_symbol(")")?;
-            value
-        } else {
-            self.expression()?
-        };
-
-        Ok(Stmt::Print(expression))
+        Ok(Stmt::Print(self.expression()?))
     }
 
     fn if_statement(&mut self) -> Result<Stmt, String> {
-        let condition = if self.match_symbol("(") {
-            let condition = self.expression()?;
-            self.expect_symbol(")")?;
-            condition
-        } else {
-            self.expression()?
-        };
+        let condition = self.expression()?;
 
         let then_block = self.block()?;
 
@@ -271,9 +299,13 @@ impl Parser {
         self.skip_newlines();
 
         let else_block = if self.match_keyword("else") {
+            let position = self.current_position();
+
             if self.match_keyword("if") {
-                let position = self.current_position();
-                let nested = self.if_statement()?;
+                self.enter()?;
+                let nested = self.if_statement();
+                self.depth -= 1;
+                let nested = nested?;
 
                 vec![Stmt::Located(Box::new(nested), position)]
             } else {
@@ -292,13 +324,7 @@ impl Parser {
     }
 
     fn while_statement(&mut self) -> Result<Stmt, String> {
-        let condition = if self.match_symbol("(") {
-            let condition = self.expression()?;
-            self.expect_symbol(")")?;
-            condition
-        } else {
-            self.expression()?
-        };
+        let condition = self.expression()?;
 
         let body = self.block()?;
 
@@ -390,10 +416,7 @@ impl Parser {
         let expression = self.expression()?;
 
         if self.match_symbol("=") {
-            let target = match expression {
-                Expr::Located(inner, _) => *inner,
-                other => other,
-            };
+            let target = Self::unlocated(expression);
 
             let value = self.expression()?;
 
@@ -406,7 +429,7 @@ impl Parser {
                 }
 
                 Expr::Index(array, index) => {
-                    match *array {
+                    match Self::unlocated(*array) {
                         Expr::Variable(name) => {
                             Ok(Stmt::IndexAssign {
                                 name,
@@ -428,6 +451,13 @@ impl Parser {
         Ok(Stmt::Expression(expression))
     }
 
+    fn unlocated(expression: Expr) -> Expr {
+        match expression {
+            Expr::Located(inner, _) => *inner,
+            other => other,
+        }
+    }
+
     fn precedence(operator: &str) -> Option<u8> {
         match operator {
             "||" => Some(1),
@@ -441,18 +471,15 @@ impl Parser {
     }
 
     fn expression(&mut self) -> Result<Expr, String> {
-        let position = self.current_position();
-        let expression = self.binary_expression(0)?;
-
-        Ok(Expr::Located(Box::new(expression), position))
+        self.binary_expression(0)
     }
 
     fn binary_expression(
         &mut self,
         minimum_precedence: u8,
     ) -> Result<Expr, String> {
+        let position = self.current_position();
         let mut left = self.unary_expression()?;
-
         loop {
             let operator = match self.peek() {
                 Some(Token {
@@ -468,33 +495,37 @@ impl Parser {
                 _ => break,
             };
 
+            self.count_operator()?;
+
             self.take();
 
             let right = self.binary_expression(precedence + 1)?;
 
-            left = Expr::Binary(
-                Box::new(left),
-                operator,
-                Box::new(right),
-            );
+            let binary = Expr::Binary(Box::new(left), operator, Box::new(right));
+            left = Expr::Located(Box::new(binary), position.clone());
         }
 
         Ok(left)
     }
 
     fn unary_expression(&mut self) -> Result<Expr, String> {
-        if self.match_symbol("-") {
-            return Ok(Expr::Unary(
-                "-".to_string(),
-                Box::new(self.unary_expression()?),
-            ));
-        }
+        self.enter()?;
+        let result = self.unary_operand();
+        self.depth -= 1;
+        result
+    }
 
-        if self.match_symbol("!") {
-            return Ok(Expr::Unary(
-                "!".to_string(),
-                Box::new(self.unary_expression()?),
-            ));
+    fn unary_operand(&mut self) -> Result<Expr, String> {
+        for operator in ["-", "!"] {
+            if self.check_symbol(operator) {
+                let position = self.current_position();
+                self.take();
+
+                let operand = self.unary_expression()?;
+                let unary = Expr::Unary(operator.to_string(), Box::new(operand));
+
+                return Ok(Expr::Located(Box::new(unary), position));
+            }
         }
 
         self.primary()
@@ -504,6 +535,13 @@ impl Parser {
         let token = self.take().ok_or_else(|| {
             self.error("Expected an expression")
         })?;
+
+        let position = Position {
+            line: token.line,
+            column: token.column,
+        };
+        // Une expression entre parenthèses porte déjà sa position.
+        let grouped = matches!(&token.kind, TokenKind::Symbol(s) if s == "(");
 
         let mut expression = match token.kind {
             TokenKind::Number(number) => {
@@ -587,19 +625,21 @@ impl Parser {
             }
         };
 
-        loop {
-            if self.match_symbol("[") {
-                let index = self.expression()?;
+        if !grouped {
+            expression = Expr::Located(Box::new(expression), position.clone());
+        }
 
-                self.expect_symbol("]")?;
+        while self.check_symbol("[") {
+            self.count_operator()?;
 
-                expression = Expr::Index(
-                    Box::new(expression),
-                    Box::new(index),
-                );
-            } else {
-                break;
-            }
+            self.take();
+
+            let index = self.expression()?;
+
+            self.expect_symbol("]")?;
+
+            let access = Expr::Index(Box::new(expression), Box::new(index));
+            expression = Expr::Located(Box::new(access), position.clone());
         }
 
         Ok(expression)
