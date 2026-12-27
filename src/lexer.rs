@@ -70,6 +70,8 @@ impl Lexer {
 
     fn tokenize(&mut self) -> Result<Vec<Token>, String> {
         let mut tokens = Vec::new();
+        // Nombre de '(' et '[' encore ouverts.
+        let mut open_groups = 0usize;
 
         while let Some(c) = self.peek() {
             let line = self.line;
@@ -79,11 +81,14 @@ impl Lexer {
             if c == '\n' {
                 self.advance();
 
-                tokens.push(self.token(
-                    TokenKind::Newline,
-                    line,
-                    column,
-                ));
+                // Entre () ou [], une expression peut continuer à la ligne.
+                if open_groups == 0 {
+                    tokens.push(self.token(
+                        TokenKind::Newline,
+                        line,
+                        column,
+                    ));
+                }
 
                 continue;
             }
@@ -257,6 +262,12 @@ impl Lexer {
             // Single-character symbols
             if "+-*/%=(){}!,<>;[],".contains(c) {
                 self.advance();
+
+                match c {
+                    '(' | '[' => open_groups += 1,
+                    ')' | ']' => open_groups = open_groups.saturating_sub(1),
+                    _ => {}
+                }
 
                 tokens.push(self.token(
                     TokenKind::Symbol(c.to_string()),
