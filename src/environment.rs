@@ -116,3 +116,4 @@ impl Environment {
         Err(format!("Unknown variable: {name}"))
     }
 }
+
