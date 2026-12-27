@@ -4,7 +4,7 @@ EK is an experimental programming language built with Rust, with its own interpr
 
 ## Current version
 
-**EK 0.4.0** (in development, not yet released)
+**EK 0.4.0**
 
 ## Features
 
