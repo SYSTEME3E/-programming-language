@@ -7,13 +7,8 @@ static COUNTER: AtomicUsize = AtomicUsize::new(0);
 fn run_ek(source: &str) -> (bool, String, String) {
     let id = COUNTER.fetch_add(1, Ordering::Relaxed);
 
-    let path = format!(
-        "tests/operators_{}_{}.ek",
-        std::process::id(),
-        id
-    );
+    let path = format!("tests/operators_{}_{}.ek", std::process::id(), id);
 
-    
     fs::write(&path, source).expect("Cannot create test file");
 
     let output = Command::new(env!("CARGO_BIN_EXE_ek"))
@@ -76,16 +71,12 @@ print(10 != 5)
     let (success, stdout, stderr) = run_ek(source);
 
     assert!(success, "{}", stderr);
-    assert_eq!(
-        stdout,
-        "true\nfalse\ntrue\ntrue\ntrue\ntrue\n"
-    );
+    assert_eq!(stdout, "true\nfalse\ntrue\ntrue\ntrue\ntrue\n");
 }
 
 #[test]
 fn test_logical_and() {
-    let (success, stdout, stderr) =
-        run_ek("print(true && true)\nprint(true && false)");
+    let (success, stdout, stderr) = run_ek("print(true && true)\nprint(true && false)");
 
     assert!(success, "{}", stderr);
     assert_eq!(stdout, "true\nfalse\n");
@@ -93,8 +84,7 @@ fn test_logical_and() {
 
 #[test]
 fn test_logical_or() {
-    let (success, stdout, stderr) =
-        run_ek("print(false || true)\nprint(false || false)");
+    let (success, stdout, stderr) = run_ek("print(false || true)\nprint(false || false)");
 
     assert!(success, "{}", stderr);
     assert_eq!(stdout, "true\nfalse\n");
@@ -102,8 +92,7 @@ fn test_logical_or() {
 
 #[test]
 fn test_logical_not() {
-    let (success, stdout, stderr) =
-        run_ek("print(!true)\nprint(!false)");
+    let (success, stdout, stderr) = run_ek("print(!true)\nprint(!false)");
 
     assert!(success, "{}", stderr);
     assert_eq!(stdout, "false\ntrue\n");
@@ -111,8 +100,7 @@ fn test_logical_not() {
 
 #[test]
 fn test_string_concatenation() {
-    let (success, stdout, stderr) =
-        run_ek("print(\"Hello \" + \"EK\")");
+    let (success, stdout, stderr) = run_ek("print(\"Hello \" + \"EK\")");
 
     assert!(success, "{}", stderr);
     assert_eq!(stdout.trim(), "Hello EK");

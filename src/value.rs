@@ -1,4 +1,3 @@
-
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
     Number(f64),
@@ -23,8 +22,7 @@ impl Value {
             Value::String(s) => s.clone(),
             Value::Bool(b) => b.to_string(),
             Value::Array(items) => {
-                let values: Vec<String> =
-                    items.iter().map(|v| v.display()).collect();
+                let values: Vec<String> = items.iter().map(|v| v.display()).collect();
                 format!("[{}]", values.join(", "))
             }
             Value::Null => "null".to_string(),

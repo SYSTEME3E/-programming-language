@@ -1,4 +1,3 @@
-
 use crate::ast::{Expr, Position, Stmt};
 use crate::lexer::{Token, TokenKind};
 use crate::value::Value;
@@ -54,10 +53,7 @@ impl Parser {
 
     fn error(&self, message: &str) -> String {
         if let Some(token) = self.peek() {
-            format!(
-                "Line {}, column {}: {}",
-                token.line, token.column, message
-            )
+            format!("Line {}, column {}: {}", token.line, token.column, message)
         } else if let Some(token) = self.previous() {
             format!(
                 "Line {}, column {}: {}",
@@ -82,10 +78,7 @@ impl Parser {
                 column: token.column + 1,
             }
         } else {
-            Position {
-                line: 1,
-                column: 1,
-            }
+            Position { line: 1, column: 1 }
         }
     }
 
@@ -179,9 +172,7 @@ impl Parser {
                 && !self.check_symbol(";")
                 && !self.check_symbol("}")
             {
-                return Err(
-                    self.error("Expected a newline or ';' after statement")
-                );
+                return Err(self.error("Expected a newline or ';' after statement"));
             }
 
             self.skip_newlines();
@@ -235,9 +226,7 @@ impl Parser {
                 )
                 && !self.check_symbol(";")
             {
-                return Err(
-                    self.error("Expected a newline or ';' inside block")
-                );
+                return Err(self.error("Expected a newline or ';' inside block"));
             }
 
             self.skip_newlines();
@@ -338,10 +327,7 @@ impl Parser {
 
         let body = self.block()?;
 
-        Ok(Stmt::While {
-            condition,
-            body,
-        })
+        Ok(Stmt::While { condition, body })
     }
 
     fn for_statement(&mut self) -> Result<Stmt, String> {
@@ -374,10 +360,9 @@ impl Parser {
                 let parameter = self.expect_ident()?;
 
                 if params.contains(&parameter) {
-                    return Err(self.error(&format!(
-                        "Duplicate function parameter '{}'",
-                        parameter
-                    )));
+                    return Err(
+                        self.error(&format!("Duplicate function parameter '{}'", parameter))
+                    );
                 }
 
                 params.push(parameter);
@@ -387,9 +372,7 @@ impl Parser {
                 }
 
                 if self.check_symbol(")") {
-                    return Err(
-                        self.error("Expected a parameter after ','")
-                    );
+                    return Err(self.error("Expected a parameter after ','"));
                 }
             }
         }
@@ -398,11 +381,7 @@ impl Parser {
 
         let body = self.block()?;
 
-        Ok(Stmt::Function {
-            name,
-            params,
-            body,
-        })
+        Ok(Stmt::Function { name, params, body })
     }
 
     fn return_statement(&mut self) -> Result<Stmt, String> {
@@ -431,28 +410,17 @@ impl Parser {
             let value = self.expression()?;
 
             return match target {
-                Expr::Variable(name) => {
-                    Ok(Stmt::Assign {
+                Expr::Variable(name) => Ok(Stmt::Assign { name, value }),
+
+                Expr::Index(array, index) => match Self::unlocated(*array) {
+                    Expr::Variable(name) => Ok(Stmt::IndexAssign {
                         name,
+                        index: *index,
                         value,
-                    })
-                }
+                    }),
 
-                Expr::Index(array, index) => {
-                    match Self::unlocated(*array) {
-                        Expr::Variable(name) => {
-                            Ok(Stmt::IndexAssign {
-                                name,
-                                index: *index,
-                                value,
-                            })
-                        }
-
-                        _ => Err(self.error(
-                            "Array assignment requires a variable"
-                        )),
-                    }
-                }
+                    _ => Err(self.error("Array assignment requires a variable")),
+                },
 
                 _ => Err(self.error("Invalid assignment target")),
             };
@@ -484,10 +452,7 @@ impl Parser {
         self.binary_expression(0)
     }
 
-    fn binary_expression(
-        &mut self,
-        minimum_precedence: u8,
-    ) -> Result<Expr, String> {
+    fn binary_expression(&mut self, minimum_precedence: u8) -> Result<Expr, String> {
         let position = self.current_position();
         let mut left = self.unary_expression()?;
         while let Some(Token {
@@ -539,9 +504,9 @@ impl Parser {
     }
 
     fn primary(&mut self) -> Result<Expr, String> {
-        let token = self.take().ok_or_else(|| {
-            self.error("Expected an expression")
-        })?;
+        let token = self
+            .take()
+            .ok_or_else(|| self.error("Expected an expression"))?;
 
         let position = Position {
             line: token.line,
@@ -551,56 +516,48 @@ impl Parser {
         let grouped = matches!(&token.kind, TokenKind::Symbol(s) if s == "(");
 
         let mut expression = match token.kind {
-            TokenKind::Number(number) => {
-                Expr::Literal(Value::Number(number))
-            }
+            TokenKind::Number(number) => Expr::Literal(Value::Number(number)),
 
-            TokenKind::String(value) => {
-                Expr::Literal(Value::String(value))
-            }
+            TokenKind::String(value) => Expr::Literal(Value::String(value)),
 
-            TokenKind::Ident(name) => {
-                match name.as_str() {
-                    "true" => Expr::Literal(Value::Bool(true)),
-                    "false" => Expr::Literal(Value::Bool(false)),
-                    "null" => Expr::Literal(Value::Null),
+            TokenKind::Ident(name) => match name.as_str() {
+                "true" => Expr::Literal(Value::Bool(true)),
+                "false" => Expr::Literal(Value::Bool(false)),
+                "null" => Expr::Literal(Value::Null),
 
-                    keyword if KEYWORDS.contains(&keyword) => {
-                        return Err(format!(
-                            "Line {}, column {}: '{}' is a reserved keyword",
-                            token.line, token.column, keyword
-                        ));
-                    }
+                keyword if KEYWORDS.contains(&keyword) => {
+                    return Err(format!(
+                        "Line {}, column {}: '{}' is a reserved keyword",
+                        token.line, token.column, keyword
+                    ));
+                }
 
-                    _ => {
-                        if self.match_symbol("(") {
-                            let mut arguments = Vec::new();
+                _ => {
+                    if self.match_symbol("(") {
+                        let mut arguments = Vec::new();
 
-                            if !self.check_symbol(")") {
-                                loop {
-                                    arguments.push(self.expression()?);
+                        if !self.check_symbol(")") {
+                            loop {
+                                arguments.push(self.expression()?);
 
-                                    if !self.match_symbol(",") {
-                                        break;
-                                    }
+                                if !self.match_symbol(",") {
+                                    break;
+                                }
 
-                                    if self.check_symbol(")") {
-                                        return Err(self.error(
-                                            "Expected an argument after ','"
-                                        ));
-                                    }
+                                if self.check_symbol(")") {
+                                    return Err(self.error("Expected an argument after ','"));
                                 }
                             }
-
-                            self.expect_symbol(")")?;
-
-                            Expr::Call(name, arguments)
-                        } else {
-                            Expr::Variable(name)
                         }
+
+                        self.expect_symbol(")")?;
+
+                        Expr::Call(name, arguments)
+                    } else {
+                        Expr::Variable(name)
                     }
                 }
-            }
+            },
 
             TokenKind::Symbol(symbol) if symbol == "(" => {
                 let expression = self.expression()?;
@@ -633,8 +590,7 @@ impl Parser {
             _ => {
                 return Err(format!(
                     "Line {}, column {}: expected an expression",
-                    token.line,
-                    token.column
+                    token.line, token.column
                 ));
             }
         };
@@ -695,45 +651,35 @@ mod tests {
 
     #[test]
     fn parses_if_else_statement() {
-        let result = parse(
-            "if true {\nprint(1)\n} else {\nprint(2)\n}"
-        );
+        let result = parse("if true {\nprint(1)\n} else {\nprint(2)\n}");
 
         assert!(result.is_ok());
     }
 
     #[test]
     fn parses_while_loop() {
-        let result = parse(
-            "var i = 0\nwhile i < 3 {\ni = i + 1\n}"
-        );
+        let result = parse("var i = 0\nwhile i < 3 {\ni = i + 1\n}");
 
         assert!(result.is_ok());
     }
 
     #[test]
     fn parses_for_loop() {
-        let result = parse(
-            "for item in [1, 2, 3] {\nprint(item)\n}"
-        );
+        let result = parse("for item in [1, 2, 3] {\nprint(item)\n}");
 
         assert!(result.is_ok());
     }
 
     #[test]
     fn parses_function() {
-        let result = parse(
-            "fn add(a, b) {\nreturn a + b\n}"
-        );
+        let result = parse("fn add(a, b) {\nreturn a + b\n}");
 
         assert!(result.is_ok());
     }
 
     #[test]
     fn detects_duplicate_parameters() {
-        let result = parse(
-            "fn add(a, a) {\nreturn a\n}"
-        );
+        let result = parse("fn add(a, a) {\nreturn a\n}");
 
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("Duplicate"));
@@ -756,18 +702,14 @@ mod tests {
 
     #[test]
     fn parses_array_assignment() {
-        let result = parse(
-            "var scores = [5, 10, 15]\nscores[1] = 50"
-        );
+        let result = parse("var scores = [5, 10, 15]\nscores[1] = 50");
 
         assert!(result.is_ok());
     }
 
     #[test]
     fn parses_function_call() {
-        let result = parse(
-            "fn add(a, b) {\nreturn a + b\n}\nprint(add(2, 3))"
-        );
+        let result = parse("fn add(a, b) {\nreturn a + b\n}\nprint(add(2, 3))");
 
         assert!(result.is_ok());
     }
@@ -781,9 +723,7 @@ mod tests {
 
     #[test]
     fn parses_boolean_operators() {
-        let result = parse(
-            "let result = true && false || true"
-        );
+        let result = parse("let result = true && false || true");
 
         assert!(result.is_ok());
     }

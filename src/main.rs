@@ -1,4 +1,3 @@
-
 mod ast;
 mod environment;
 mod lexer;
@@ -44,21 +43,16 @@ fn run_file(path: &str, execute: bool) -> Result<(), (i32, String)> {
     }
 
     let source = fs::read_to_string(path)
-        .map_err(|error| {
-            (EXIT_READ, format!("Cannot read {path}: {error}"))
-        })?;
+        .map_err(|error| (EXIT_READ, format!("Cannot read {path}: {error}")))?;
 
     let tokens = tokenize(&source)
-        .map_err(|error| {
-            (EXIT_SYNTAX, format!("{path}: Lexer error: {error}"))
-        })?;
+        .map_err(|error| (EXIT_SYNTAX, format!("{path}: Lexer error: {error}")))?;
 
     let mut parser = Parser::new(tokens);
 
-    let program = parser.program()
-        .map_err(|error| {
-            (EXIT_SYNTAX, format!("{path}: Syntax error: {error}"))
-        })?;
+    let program = parser
+        .program()
+        .map_err(|error| (EXIT_SYNTAX, format!("{path}: Syntax error: {error}")))?;
 
     if !execute {
         println!("No syntax errors found.");
@@ -67,10 +61,9 @@ fn run_file(path: &str, execute: bool) -> Result<(), (i32, String)> {
 
     let mut runtime = Runtime::new();
 
-    runtime.run(&program)
-        .map_err(|error| {
-            (EXIT_RUNTIME, format!("{path}: Runtime error: {error}"))
-        })?;
+    runtime
+        .run(&program)
+        .map_err(|error| (EXIT_RUNTIME, format!("{path}: Runtime error: {error}")))?;
 
     Ok(())
 }

@@ -35,7 +35,6 @@ fn test_help_command() {
     assert!(stdout.contains("version"));
 }
 
-
 #[test]
 fn test_run_example() {
     let output = ek_command()

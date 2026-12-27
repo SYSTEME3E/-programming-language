@@ -1,6 +1,5 @@
-
-use std::collections::HashMap;
 use crate::value::Value;
+use std::collections::HashMap;
 
 #[derive(Clone)]
 struct Variable {
@@ -46,12 +45,7 @@ impl Environment {
         self.scopes.extend(caller.0);
     }
 
-    pub fn declare(
-        &mut self,
-        name: String,
-        value: Value,
-        mutable: bool,
-    ) -> Result<(), String> {
+    pub fn declare(&mut self, name: String, value: Value, mutable: bool) -> Result<(), String> {
         let scope = self.scopes.last_mut().unwrap();
 
         if scope.contains_key(&name) {
@@ -87,12 +81,7 @@ impl Environment {
         Err(format!("Unknown variable: {name}"))
     }
 
-    pub fn assign_index(
-        &mut self,
-        name: &str,
-        index: usize,
-        value: Value,
-    ) -> Result<(), String> {
+    pub fn assign_index(&mut self, name: &str, index: usize, value: Value) -> Result<(), String> {
         for scope in self.scopes.iter_mut().rev() {
             if let Some(variable) = scope.get_mut(name) {
                 if !variable.mutable {
@@ -116,4 +105,3 @@ impl Environment {
         Err(format!("Unknown variable: {name}"))
     }
 }
-

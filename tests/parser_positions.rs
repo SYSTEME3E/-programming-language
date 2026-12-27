@@ -23,12 +23,19 @@ fn assert_error(name: &str, source: &str, expected: &str) {
     let (success, _, stderr) = run_ek(name, source);
 
     assert!(!success, "program should fail: {source}");
-    assert!(stderr.contains(expected), "expected '{expected}', got: {stderr}");
+    assert!(
+        stderr.contains(expected),
+        "expected '{expected}', got: {stderr}"
+    );
 }
 
 #[test]
 fn unknown_variable_points_to_the_variable() {
-    assert_error("var", "let a = 1 + y", "Line 1, column 13: Unknown variable: y");
+    assert_error(
+        "var",
+        "let a = 1 + y",
+        "Line 1, column 13: Unknown variable: y",
+    );
 }
 
 #[test]
@@ -42,7 +49,11 @@ fn nested_operation_points_to_its_own_start() {
 
 #[test]
 fn missing_identifier_points_to_the_wrong_token() {
-    assert_error("ident", "let = 5", "Line 1, column 5: Expected an identifier");
+    assert_error(
+        "ident",
+        "let = 5",
+        "Line 1, column 5: Expected an identifier",
+    );
 }
 
 #[test]

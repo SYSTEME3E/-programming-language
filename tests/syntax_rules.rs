@@ -35,7 +35,10 @@ fn keywords_cannot_be_used_as_names() {
         let (success, _, stderr) = run_ek(&format!("keyword{number}"), source);
 
         assert!(!success, "{source}");
-        assert!(stderr.contains("is a reserved keyword"), "{source}: {stderr}");
+        assert!(
+            stderr.contains("is a reserved keyword"),
+            "{source}: {stderr}"
+        );
     }
 }
 
@@ -53,5 +56,8 @@ fn line_numbers_stay_correct_after_a_multiline_expression() {
     let (success, _, stderr) = run_ek("lines", "let a = [\n1,\n2\n]\nprint b");
 
     assert!(!success);
-    assert!(stderr.contains("Line 5, column 7: Unknown variable: b"), "{stderr}");
+    assert!(
+        stderr.contains("Line 5, column 7: Unknown variable: b"),
+        "{stderr}"
+    );
 }

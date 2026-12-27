@@ -7,11 +7,7 @@ static COUNTER: AtomicUsize = AtomicUsize::new(0);
 fn run_ek(source: &str) -> (bool, String, String) {
     let id = COUNTER.fetch_add(1, Ordering::Relaxed);
 
-    let path = format!(
-        "tests/control_flow_{}_{}.ek",
-        std::process::id(),
-        id
-    );
+    let path = format!("tests/control_flow_{}_{}.ek", std::process::id(), id);
 
     fs::write(&path, source).expect("Cannot create test file");
 
@@ -29,11 +25,9 @@ fn run_ek(source: &str) -> (bool, String, String) {
     )
 }
 
-
 #[test]
 fn test_if_true() {
-    let (success, stdout, stderr) =
-        run_ek("if true {\nprint(\"YES\")\n}");
+    let (success, stdout, stderr) = run_ek("if true {\nprint(\"YES\")\n}");
 
     assert!(success, "{}", stderr);
     assert_eq!(stdout.trim(), "YES");

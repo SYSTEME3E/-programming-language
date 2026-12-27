@@ -1,4 +1,3 @@
-
 #[derive(Clone, Debug, PartialEq)]
 pub enum TokenKind {
     Number(f64),
@@ -55,17 +54,8 @@ impl Lexer {
         Some(c)
     }
 
-    fn token(
-        &self,
-        kind: TokenKind,
-        line: usize,
-        column: usize,
-    ) -> Token {
-        Token {
-            kind,
-            line,
-            column,
-        }
+    fn token(&self, kind: TokenKind, line: usize, column: usize) -> Token {
+        Token { kind, line, column }
     }
 
     fn tokenize(&mut self) -> Result<Vec<Token>, String> {
@@ -83,11 +73,7 @@ impl Lexer {
 
                 // Entre () ou [], une expression peut continuer à la ligne.
                 if open_groups == 0 {
-                    tokens.push(self.token(
-                        TokenKind::Newline,
-                        line,
-                        column,
-                    ));
+                    tokens.push(self.token(TokenKind::Newline, line, column));
                 }
 
                 continue;
@@ -144,16 +130,10 @@ impl Lexer {
                 }
 
                 if !closed {
-                    return Err(format!(
-                        "Line {line}, column {column}: unterminated string"
-                    ));
+                    return Err(format!("Line {line}, column {column}: unterminated string"));
                 }
 
-                tokens.push(self.token(
-                    TokenKind::String(value),
-                    line,
-                    column,
-                ));
+                tokens.push(self.token(TokenKind::String(value), line, column));
 
                 continue;
             }
@@ -191,24 +171,15 @@ impl Lexer {
                     }
                 }
 
-                let number = number_text.parse::<f64>()
-                    .map_err(|_| {
-                        format!(
-                            "Line {line}, column {column}: invalid number {number_text}"
-                        )
-                    })?;
+                let number = number_text.parse::<f64>().map_err(|_| {
+                    format!("Line {line}, column {column}: invalid number {number_text}")
+                })?;
 
                 if !number.is_finite() {
-                    return Err(format!(
-                        "Line {line}, column {column}: number out of range"
-                    ));
+                    return Err(format!("Line {line}, column {column}: number out of range"));
                 }
 
-                tokens.push(self.token(
-                    TokenKind::Number(number),
-                    line,
-                    column,
-                ));
+                tokens.push(self.token(TokenKind::Number(number), line, column));
 
                 continue;
             }
@@ -226,11 +197,7 @@ impl Lexer {
                     }
                 }
 
-                tokens.push(self.token(
-                    TokenKind::Ident(name),
-                    line,
-                    column,
-                ));
+                tokens.push(self.token(TokenKind::Ident(name), line, column));
 
                 continue;
             }
@@ -250,11 +217,7 @@ impl Lexer {
                 self.advance();
                 self.advance();
 
-                tokens.push(self.token(
-                    TokenKind::Symbol(operator.to_string()),
-                    line,
-                    column,
-                ));
+                tokens.push(self.token(TokenKind::Symbol(operator.to_string()), line, column));
 
                 continue;
             }
@@ -269,11 +232,7 @@ impl Lexer {
                     _ => {}
                 }
 
-                tokens.push(self.token(
-                    TokenKind::Symbol(c.to_string()),
-                    line,
-                    column,
-                ));
+                tokens.push(self.token(TokenKind::Symbol(c.to_string()), line, column));
 
                 continue;
             }

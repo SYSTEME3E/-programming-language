@@ -7,11 +7,7 @@ static COUNTER: AtomicUsize = AtomicUsize::new(0);
 fn run_ek(source: &str) -> (bool, String, String) {
     let id = COUNTER.fetch_add(1, Ordering::Relaxed);
 
-    let path = format!(
-        "tests/arrays_{}_{}.ek",
-        std::process::id(),
-        id
-    );
+    let path = format!("tests/arrays_{}_{}.ek", std::process::id(), id);
 
     fs::write(&path, source).expect("Cannot create test file");
 
@@ -29,11 +25,9 @@ fn run_ek(source: &str) -> (bool, String, String) {
     )
 }
 
-
 #[test]
 fn test_array_creation() {
-    let (success, stdout, stderr) =
-        run_ek("let numbers = [10, 20, 30]\nprint(numbers[0])");
+    let (success, stdout, stderr) = run_ek("let numbers = [10, 20, 30]\nprint(numbers[0])");
 
     assert!(success, "{}", stderr);
     assert!(stdout.contains("10"));
@@ -59,16 +53,14 @@ fn test_array_loop() {
 
 #[test]
 fn test_empty_array() {
-    let (success, _, stderr) =
-        run_ek("let numbers = []");
+    let (success, _, stderr) = run_ek("let numbers = []");
 
     assert!(success, "{}", stderr);
 }
 
 #[test]
 fn test_nested_array() {
-    let (success, stdout, stderr) =
-        run_ek("let matrix = [[1, 2], [3, 4]]\nprint(matrix[1][0])");
+    let (success, stdout, stderr) = run_ek("let matrix = [[1, 2], [3, 4]]\nprint(matrix[1][0])");
 
     assert!(success, "{}", stderr);
     assert!(stdout.contains("3"));
@@ -76,8 +68,7 @@ fn test_nested_array() {
 
 #[test]
 fn test_array_out_of_bounds() {
-    let (success, _, stderr) =
-        run_ek("let numbers = [1, 2]\nprint(numbers[5])");
+    let (success, _, stderr) = run_ek("let numbers = [1, 2]\nprint(numbers[5])");
 
     assert!(!success);
     assert!(stderr.contains("Array index out of bounds"));

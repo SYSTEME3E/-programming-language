@@ -1,4 +1,3 @@
-
 use std::collections::HashMap;
 
 use crate::ast::{Expr, Position, Stmt};
@@ -18,7 +17,6 @@ enum Flow {
     Normal,
     Return(Value),
 }
-
 
 pub struct Runtime {
     env: Environment,
@@ -41,9 +39,7 @@ impl Runtime {
         } else {
             format!(
                 "Line {}, column {}: {}",
-                position.line,
-                position.column,
-                error
+                position.line, position.column, error
             )
         }
     }
@@ -68,10 +64,9 @@ impl Runtime {
 
     fn evaluate(&mut self, expr: &Expr) -> Result<Value, String> {
         match expr {
-            Expr::Located(inner, position) => {
-                self.evaluate(inner)
-                    .map_err(|error| Self::located_error(error, position))
-            }
+            Expr::Located(inner, position) => self
+                .evaluate(inner)
+                .map_err(|error| Self::located_error(error, position)),
 
             Expr::Literal(value) => Ok(value.clone()),
 
@@ -95,17 +90,13 @@ impl Runtime {
                     Value::Array(items) => items
                         .get(index)
                         .cloned()
-                        .ok_or_else(|| {
-                            format!("Array index out of bounds: {index}")
-                        }),
+                        .ok_or_else(|| format!("Array index out of bounds: {index}")),
 
                     Value::String(text) => text
                         .chars()
                         .nth(index)
                         .map(|c| Value::String(c.to_string()))
-                        .ok_or_else(|| {
-                            format!("String index out of bounds: {index}")
-                        }),
+                        .ok_or_else(|| format!("String index out of bounds: {index}")),
 
                     _ => Err("Indexing requires an array or string".into()),
                 }
@@ -136,21 +127,13 @@ impl Runtime {
 
                 match op.as_str() {
                     "+" => match (a, b) {
-                        (Value::Number(x), Value::Number(y)) => {
-                            Ok(Value::Number(x + y))
-                        }
-                        (x, y) => {
-                            Ok(Value::String(x.display() + &y.display()))
-                        }
+                        (Value::Number(x), Value::Number(y)) => Ok(Value::Number(x + y)),
+                        (x, y) => Ok(Value::String(x.display() + &y.display())),
                     },
 
-                    "-" => Ok(Value::Number(
-                        a.as_number()? - b.as_number()?
-                    )),
+                    "-" => Ok(Value::Number(a.as_number()? - b.as_number()?)),
 
-                    "*" => Ok(Value::Number(
-                        a.as_number()? * b.as_number()?
-                    )),
+                    "*" => Ok(Value::Number(a.as_number()? * b.as_number()?)),
 
                     "/" => {
                         let divisor = b.as_number()?;
@@ -159,9 +142,7 @@ impl Runtime {
                             return Err("Division by zero".into());
                         }
 
-                        Ok(Value::Number(
-                            a.as_number()? / divisor
-                        ))
+                        Ok(Value::Number(a.as_number()? / divisor))
                     }
 
                     "%" => {
@@ -171,37 +152,23 @@ impl Runtime {
                             return Err("Division by zero".into());
                         }
 
-                        Ok(Value::Number(
-                            a.as_number()? % divisor
-                        ))
+                        Ok(Value::Number(a.as_number()? % divisor))
                     }
 
                     "==" => Ok(Value::Bool(a == b)),
                     "!=" => Ok(Value::Bool(a != b)),
 
-                    ">" => Ok(Value::Bool(
-                        a.as_number()? > b.as_number()?
-                    )),
+                    ">" => Ok(Value::Bool(a.as_number()? > b.as_number()?)),
 
-                    "<" => Ok(Value::Bool(
-                        a.as_number()? < b.as_number()?
-                    )),
+                    "<" => Ok(Value::Bool(a.as_number()? < b.as_number()?)),
 
-                    ">=" => Ok(Value::Bool(
-                        a.as_number()? >= b.as_number()?
-                    )),
+                    ">=" => Ok(Value::Bool(a.as_number()? >= b.as_number()?)),
 
-                    "<=" => Ok(Value::Bool(
-                        a.as_number()? <= b.as_number()?
-                    )),
+                    "<=" => Ok(Value::Bool(a.as_number()? <= b.as_number()?)),
 
-                    "&&" => Ok(Value::Bool(
-                        Self::truth(a)? && Self::truth(b)?
-                    )),
+                    "&&" => Ok(Value::Bool(Self::truth(a)? && Self::truth(b)?)),
 
-                    "||" => Ok(Value::Bool(
-                        Self::truth(a)? || Self::truth(b)?
-                    )),
+                    "||" => Ok(Value::Bool(Self::truth(a)? || Self::truth(b)?)),
 
                     _ => Err(format!("Unknown operator: {op}")),
                 }
@@ -219,12 +186,9 @@ impl Runtime {
         }
     }
 
-    fn call(
-        &mut self,
-        name: &str,
-        args: Vec<Value>,
-    ) -> Result<Value, String> {
-        let function = self.functions
+    fn call(&mut self, name: &str, args: Vec<Value>) -> Result<Value, String> {
+        let function = self
+            .functions
             .get(name)
             .cloned()
             .ok_or_else(|| format!("Unknown function: {name}"))?;
@@ -263,10 +227,7 @@ impl Runtime {
         result
     }
 
-    fn execute(
-        &mut self,
-        statements: &[Stmt],
-    ) -> Result<Flow, String> {
+    fn execute(&mut self, statements: &[Stmt]) -> Result<Flow, String> {
         for statement in statements {
             match statement {
                 Stmt::Located(inner, position) => {
@@ -278,10 +239,7 @@ impl Runtime {
                         }
 
                         Err(error) => {
-                            return Err(Self::located_error(
-                                error,
-                                position,
-                            ));
+                            return Err(Self::located_error(error, position));
                         }
                     }
                 }
@@ -292,11 +250,7 @@ impl Runtime {
                     value,
                 } => {
                     let value = self.evaluate(value)?;
-                    self.env.declare(
-                        name.clone(),
-                        value,
-                        *mutable,
-                    )?;
+                    self.env.declare(name.clone(), value, *mutable)?;
                 }
 
                 Stmt::Assign { name, value } => {
@@ -304,14 +258,8 @@ impl Runtime {
                     self.env.assign(name, value)?;
                 }
 
-                Stmt::IndexAssign {
-                    name,
-                    index,
-                    value,
-                } => {
-                    let index = Self::integer_index(
-                        self.evaluate(index)?
-                    )?;
+                Stmt::IndexAssign { name, index, value } => {
+                    let index = Self::integer_index(self.evaluate(index)?)?;
 
                     let value = self.evaluate(value)?;
 
@@ -333,14 +281,10 @@ impl Runtime {
                     else_block,
                 } => {
                     if Self::truth(self.evaluate(condition)?)? {
-                        if let Flow::Return(value) =
-                            self.execute_scoped(then_block)?
-                        {
+                        if let Flow::Return(value) = self.execute_scoped(then_block)? {
                             return Ok(Flow::Return(value));
                         }
-                    } else if let Flow::Return(value) =
-                        self.execute_scoped(else_block)?
-                    {
+                    } else if let Flow::Return(value) = self.execute_scoped(else_block)? {
                         return Ok(Flow::Return(value));
                     }
                 }
@@ -355,9 +299,7 @@ impl Runtime {
 
                         count += 1;
 
-                        if let Flow::Return(value) =
-                            self.execute_scoped(body)?
-                        {
+                        if let Flow::Return(value) = self.execute_scoped(body)? {
                             return Ok(Flow::Return(value));
                         }
                     }
@@ -373,15 +315,12 @@ impl Runtime {
                     let items = match iterable {
                         Value::Array(items) => items,
 
-                        Value::String(text) => text
-                            .chars()
-                            .map(|c| Value::String(c.to_string()))
-                            .collect(),
+                        Value::String(text) => {
+                            text.chars().map(|c| Value::String(c.to_string())).collect()
+                        }
 
                         _ => {
-                            return Err(
-                                "for requires an array or string".into()
-                            );
+                            return Err("for requires an array or string".into());
                         }
                     };
 
@@ -389,11 +328,7 @@ impl Runtime {
                         self.env.push_scope();
 
                         let result = (|| {
-                            self.env.declare(
-                                variable.clone(),
-                                item,
-                                false,
-                            )?;
+                            self.env.declare(variable.clone(), item, false)?;
 
                             self.execute(body)
                         })();
@@ -410,15 +345,9 @@ impl Runtime {
                     }
                 }
 
-                Stmt::Function {
-                    name,
-                    params,
-                    body,
-                } => {
+                Stmt::Function { name, params, body } => {
                     if self.functions.contains_key(name) {
-                        return Err(format!(
-                            "Function already declared: {name}"
-                        ));
+                        return Err(format!("Function already declared: {name}"));
                     }
 
                     self.functions.insert(
@@ -444,10 +373,7 @@ impl Runtime {
         Ok(Flow::Normal)
     }
 
-    fn execute_scoped(
-        &mut self,
-        statements: &[Stmt],
-    ) -> Result<Flow, String> {
+    fn execute_scoped(&mut self, statements: &[Stmt]) -> Result<Flow, String> {
         self.env.push_scope();
 
         let result = self.execute(statements);
@@ -457,16 +383,11 @@ impl Runtime {
         result
     }
 
-    pub fn run(
-        &mut self,
-        statements: &[Stmt],
-    ) -> Result<(), String> {
+    pub fn run(&mut self, statements: &[Stmt]) -> Result<(), String> {
         match self.execute(statements)? {
             Flow::Normal => Ok(()),
 
-            Flow::Return(_) => {
-                Err("return cannot be used outside a function".into())
-            }
+            Flow::Return(_) => Err("return cannot be used outside a function".into()),
         }
     }
 }

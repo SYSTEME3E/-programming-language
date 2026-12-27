@@ -6,9 +6,7 @@ fn ek_command() -> Command {
 
 #[test]
 fn test_missing_arguments() {
-    let output = ek_command()
-        .output()
-        .expect("Failed to execute EK");
+    let output = ek_command().output().expect("Failed to execute EK");
 
     assert_eq!(output.status.code(), Some(2));
 
@@ -16,7 +14,6 @@ fn test_missing_arguments() {
 
     assert!(stdout.contains("Usage:"));
 }
-
 
 #[test]
 fn test_invalid_file_extension() {
